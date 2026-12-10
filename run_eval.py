@@ -56,7 +56,7 @@ def report(survey, output, location):
         "- Caller audio: synthetic spoken fixtures in `eval/audio`.",
     ]
     if survey.voice.name != "gemini":
-        lines.append("- This run used Whisper transcription, local rules, and macOS speech output. Gemini verification is pending.")
+        lines.append("- This run used on-device macOS transcription, local rules, and macOS speech output. Gemini verification is pending.")
     failures = 0
     for (case, clips), number in zip(CASES, DEMO_NUMBERS):
         call_id = queue[number]

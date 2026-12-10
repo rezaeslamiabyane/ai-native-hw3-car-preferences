@@ -9,7 +9,7 @@ A daily job queues microphone-based simulated calls for eligible numbers. Each s
 Requires Python 3.11+ with IANA timezone data, access to the Gemini Developer API and a browser with microphone support.
 
 ```sh
-cp .env.example .env
+cp -n .env.example .env
 # Put your Gemini Developer API key in .env.
 python3 app.py enroll --demo
 python3 app.py daily
@@ -29,16 +29,14 @@ python3 app.py --db data/gemini-eval.sqlite3 serve
 
 The runner uses a fresh SQLite database, queues four fictional numbers through the daily job, and feeds the same audio-turn interface used by the dashboard. It exits with a nonzero status on any case failure and records why. The WAV fixtures include a clip with two overlapping voices. On macOS with ffmpeg, `sh eval/make_audio.sh` regenerates them. Opening the kept database in the dashboard lets a reviewer play the agent replies and see the original traces.
 
-[Local evaluation report](eval/local-traces.md). This run took place on a Mac with Whisper transcription, a limited rule-based dialogue adapter, and macOS speech synthesis. The Gemini run requires an API key and connectivity. To reproduce the local audio smoke test, use macOS and Python 3.13, then run:
+[Local evaluation report](eval/local-traces.md). This run took place on a Mac with on-device macOS transcription, a limited rule-based dialogue adapter, and macOS speech synthesis. The Gemini run requires an API key and connectivity. To reproduce the local audio smoke test, use macOS with English on-device speech recognition and Xcode Command Line Tools installed:
 
 ```sh
-python3 -m venv .venv
-.venv/bin/python -m pip install -r requirements-local.txt
-.venv/bin/python run_eval.py --backend local --output data/local-traces.md --keep-db data/local-eval.sqlite3
-.venv/bin/python app.py --backend local --db data/local-eval.sqlite3 serve
+python3 run_eval.py --backend local --output data/local-traces.md --keep-db data/local-eval.sqlite3
+python3 app.py --backend local --db data/local-eval.sqlite3 serve
 ```
 
-The first local run downloads the Whisper base model. The offline dialogue adapter covers the supplied English eval scenarios. Live Gemini mode is the default.
+The offline dialogue adapter covers the supplied English eval scenarios. Live Gemini mode is the default.
 
 ## Data and safety
 

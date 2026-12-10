@@ -1,6 +1,5 @@
 """Optional local audio smoke test. The rule-based dialog is limited to the four eval scenarios."""
-import io
-import os
+import json
 import re
 import subprocess
 from pathlib import Path
@@ -10,26 +9,33 @@ from voice import VoiceError
 
 
 class LocalAudio:
-    name = "local-whisper-rules-macos"
+    name = "local-macos-speech-rules"
 
     def __init__(self):
+        self.build = TemporaryDirectory(prefix="survey-speech-")
+        self.recognizer = Path(self.build.name) / "transcribe"
         try:
-            from faster_whisper import WhisperModel
-        except ImportError as error:
-            raise VoiceError("Install requirements-local.txt to run the local audio checks.") from error
-        try:
-            self.model = WhisperModel(os.getenv("WHISPER_MODEL", "base"), device="cpu", compute_type="int8")
-        except (OSError, RuntimeError) as error:
-            raise VoiceError(f"Unable to load the Whisper model: {type(error).__name__}.") from error
+            subprocess.run(
+                ["clang", "-fobjc-arc", "-framework", "Foundation", "-framework", "Speech",
+                 "-o", str(self.recognizer), str(Path(__file__).with_name("local_transcribe.m"))],
+                check=True, capture_output=True, timeout=30,
+            )
+        except (OSError, subprocess.SubprocessError) as error:
+            raise VoiceError("Local transcription requires macOS and the Xcode Command Line Tools.") from error
 
     def transcribe(self, audio, mime, prompt):
-        try:
-            segments, _ = self.model.transcribe(io.BytesIO(audio), beam_size=3)
-            segments = list(segments)
-        except (OSError, RuntimeError, ValueError) as error:
-            raise VoiceError(f"Local transcription failed: {type(error).__name__}.") from error
-        text = " ".join(seg.text.strip() for seg in segments)
-        return {"text": text, "uncertain": not text or any(seg.avg_logprob < -0.75 for seg in segments)}
+        with TemporaryDirectory() as directory:
+            input_file = Path(directory) / "turn.wav"
+            input_file.write_bytes(audio)
+            try:
+                result = subprocess.run(
+                    [str(self.recognizer), str(input_file)], check=True, capture_output=True, text=True, timeout=25,
+                )
+                return json.loads(result.stdout)
+            except subprocess.CalledProcessError as error:
+                raise VoiceError(f"Local transcription failed: {error.stderr.strip()}") from error
+            except (OSError, subprocess.TimeoutExpired, ValueError) as error:
+                raise VoiceError(f"Local transcription failed: {type(error).__name__}.") from error
 
     def speak(self, text):
         with TemporaryDirectory() as directory:

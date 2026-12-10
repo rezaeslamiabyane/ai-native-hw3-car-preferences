@@ -189,6 +189,6 @@ $("record").onclick = () => work(async () => {
     stream.getTracks().forEach(track => track.stop());
     throw error;
   }
-});
+}, "Waiting for microphone permission…");
 $("stop").onclick = () => { if (recorder?.state === "recording") recorder.stop(); };
 work(refresh);
