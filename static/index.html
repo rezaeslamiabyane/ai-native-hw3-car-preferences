@@ -1,0 +1,47 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Car preference survey</title>
+  <link rel="stylesheet" href="/style.css">
+  <script defer src="/app.js"></script>
+</head>
+<body>
+  <header>
+    <div><p class="eyebrow">Daily voice survey</p><h1>Car preferences</h1></div>
+    <p id="environment"></p>
+  </header>
+  <main>
+    <aside>
+      <section>
+        <div class="section-title"><h2>Scheduled calls</h2><button id="refresh" type="button">Refresh</button></div>
+        <p id="job" class="muted"></p>
+        <div id="calls" class="call-list"></div>
+      </section>
+      <section>
+        <h2>Eligible list</h2>
+        <ul id="numbers"></ul>
+      </section>
+    </aside>
+    <section class="trace">
+      <div class="section-title"><h2 id="call-title">Call trace</h2><span id="call-state"></span></div>
+      <p class="muted" id="call-meta">Select a scheduled call to view or answer it.</p>
+      <div class="controls">
+        <button id="answer" hidden>Answer simulation</button>
+        <button id="record" hidden>Record reply</button>
+        <button id="stop" hidden>Send recording</button>
+        <button id="hangup" hidden>End call</button>
+      </div>
+      <p id="status" role="status"></p>
+      <ol id="transcript" aria-label="Call transcript"></ol>
+      <div id="result" hidden>
+        <h3>Safety gate and SQLite result</h3>
+        <p id="gate"></p>
+        <dl id="fields"></dl>
+        <pre id="row"></pre>
+      </div>
+    </section>
+  </main>
+</body>
+</html>
