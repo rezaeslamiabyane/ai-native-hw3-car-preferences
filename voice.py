@@ -1,15 +1,22 @@
 """Speech and Gemini REST adapter."""
 import base64
+import hashlib
 import io
 import json
 import os
+from pathlib import Path
+import tempfile
+import time
 import urllib.error
 import urllib.request
 import wave
 
 
 class VoiceError(RuntimeError):
-    pass
+    def __init__(self, message, status_code=None, retryable=False):
+        super().__init__(message)
+        self.status_code = status_code
+        self.retryable = retryable
 
 
 def object_schema(**properties):
@@ -45,10 +52,22 @@ class Gemini:
         self.key = os.getenv("GEMINI_API_KEY")
         if not self.key:
             raise VoiceError("Set GEMINI_API_KEY in .env or in the environment.")
-        self.model = os.getenv("GEMINI_MODEL", "gemini-2.5-flash")
-        self.tts_model = os.getenv("GEMINI_TTS_MODEL", "gemini-2.5-flash-preview-tts")
+        self.model = os.getenv("GEMINI_MODEL", "gemini-3.5-flash-lite")
+        self.tts_model = os.getenv("GEMINI_TTS_MODEL", "gemini-3.8-flash-lite-tts")
+        self.tts_fallback = os.getenv("GEMINI_TTS_FALLBACK", "gemini-3.8-flash-tts")
+        self.audio_cache = Path(os.getenv("GEMINI_AUDIO_CACHE", str(Path(__file__).parent / "data" / "speech")))
+        self.tts_models_used = set()
 
     def generate(self, model, parts, config, instruction=None):
+        for delay in (0.8, 2, None):
+            try:
+                return self.request(model, parts, config, instruction)
+            except VoiceError as error:
+                if not error.retryable or delay is None:
+                    raise
+                time.sleep(delay)
+
+    def request(self, model, parts, config, instruction):
         body = {"contents": [{"parts": parts}], "generationConfig": config}
         if instruction:
             body["systemInstruction"] = {"parts": [{"text": instruction}]}
@@ -66,8 +85,12 @@ class Gemini:
                 status = json.loads(error.read()).get("error", {}).get("status", "")
             except ValueError:
                 status = ""
-            raise VoiceError(f"Gemini {model} HTTP {error.code} {status}".strip()) from error
-        except (OSError, KeyError, IndexError, ValueError) as error:
+            raise VoiceError(f"Gemini {model} HTTP {error.code} {status}".strip(),
+                             status_code=error.code,
+                             retryable=error.code in {502, 503, 504}) from error
+        except OSError as error:
+            raise VoiceError(f"Gemini {model}: {type(error).__name__}", retryable=True) from error
+        except (KeyError, IndexError, ValueError) as error:
             raise VoiceError(f"Gemini {model}: {type(error).__name__}") from error
 
     def structured(self, instruction, parts, schema):
@@ -102,8 +125,44 @@ class Gemini:
         return self.structured(prompt["extract"], [{"text": conversation_data(turns)}], EXTRACTION)
 
     def speak(self, text):
+        models = [self.tts_model]
+        if self.tts_fallback and self.tts_fallback != self.tts_model:
+            models.append(self.tts_fallback)
+        for model in models:
+            path = self.speech_path(model, text)
+            try:
+                audio = path.read_bytes()
+            except FileNotFoundError:
+                continue
+            self.tts_models_used.add(model)
+            return audio
+        for model in models:
+            try:
+                audio = self.render_speech(model, text)
+            except VoiceError as error:
+                if model == models[-1] or (not error.retryable and error.status_code not in {404, 429}):
+                    raise
+                continue
+            path = self.speech_path(model, text)
+            path.parent.mkdir(parents=True, exist_ok=True)
+            with tempfile.NamedTemporaryFile(dir=path.parent, delete=False) as file:
+                staged = Path(file.name)
+                try:
+                    file.write(audio)
+                    file.close()
+                    staged.replace(path)
+                finally:
+                    staged.unlink(missing_ok=True)
+            self.tts_models_used.add(model)
+            return audio
+
+    def speech_path(self, model, text):
+        identity = f"verbatim-v1\0{model}\0Kore\0{text}".encode()
+        return self.audio_cache / f"{hashlib.sha256(identity).hexdigest()}.wav"
+
+    def render_speech(self, model, text):
         parts = self.generate(
-            self.tts_model, [{"text": "Read the following line verbatim in its original language.\n\n" + text}],
+            model, [{"text": "Read the following line verbatim in its original language.\n\n" + text}],
             {
                 "responseModalities": ["AUDIO"],
                 "speechConfig": {"voiceConfig": {"prebuiltVoiceConfig": {"voiceName": "Kore"}}},

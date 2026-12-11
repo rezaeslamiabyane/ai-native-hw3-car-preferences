@@ -29,7 +29,9 @@ python3 app.py --db data/gemini-eval.sqlite3 serve
 
 The runner uses a fresh SQLite database, queues four fictional numbers through the daily job, and feeds the same audio-turn interface used by the dashboard. It exits with a nonzero status on any case failure and records why. The WAV fixtures include a clip with two overlapping voices. On macOS with ffmpeg, `sh eval/make_audio.sh` regenerates them. Opening the kept database in the dashboard lets a reviewer play the agent replies and see the original traces.
 
-[Local evaluation report](eval/local-traces.md). This run took place on a Mac with on-device macOS transcription, a limited rule-based dialogue adapter, and macOS speech synthesis. The Gemini run requires an API key and connectivity. To reproduce the local audio smoke test, use macOS with English on-device speech recognition and Xcode Command Line Tools installed:
+[Gemini evaluation report](eval/gemini-traces.md) contains the four successful local calls. Gemini 3.5 Flash-Lite handled transcription, dialogue routing, and full-call preference extraction. Gemini 3.8 Flash-Lite TTS and Gemini 3.8 Flash TTS produced the spoken replies. Identical survey lines reuse Gemini-generated audio from `data/speech/`, and temporary server errors are retried.
+
+[Offline evaluation report](eval/local-traces.md). This run took place on a Mac with on-device macOS transcription, a limited rule-based dialogue adapter, and macOS speech synthesis. To reproduce the local audio smoke test, use macOS with English on-device speech recognition and Xcode Command Line Tools installed:
 
 ```sh
 python3 run_eval.py --backend local --output data/local-traces.md --keep-db data/local-eval.sqlite3

@@ -27,6 +27,13 @@ def evaluate(case, trace):
         problems.append("Caller audio did not produce a transcript turn.")
     if "open" not in actions or len(actions) < 2:
         problems.append("Spoken opening or reply is missing.")
+    if trace["state"] == "done" and (
+        not trace["transcript"] or trace["transcript"][-1]["speaker"] != "agent"
+        or not trace["transcript"][-1]["has_audio"]
+    ):
+        problems.append("The spoken closing reply is missing.")
+    if (trace["reason"] or "").startswith("Extraction failed:"):
+        problems.append(trace["reason"])
     if case == "Clear":
         if not (row and trace["gate"] == "passed" and row["intent"] == "prefer" and row["complete"]):
             problems.append("No complete preference row was saved.")
@@ -57,6 +64,9 @@ def report(survey, output, location):
     ]
     if survey.voice.name != "gemini":
         lines.append("- This run used on-device macOS transcription, local rules, and macOS speech output. Gemini verification is pending.")
+    else:
+        lines.append(f"- Gemini model for transcription, dialogue and intent: `{survey.voice.model}`.")
+        lines.append("- Spoken replies use Gemini-generated audio. Identical fixed lines can be reused from the speech cache.")
     failures = 0
     for (case, clips), number in zip(CASES, DEMO_NUMBERS):
         call_id = queue[number]
@@ -102,6 +112,9 @@ def report(survey, output, location):
             lines.append(trace["reason"] or "No preference was written because the call did not complete.")
         if problems:
             lines.extend(["", "Failure reasons", "", *[f"- {p}" for p in problems]])
+    if survey.voice.name == "gemini":
+        models = ", ".join(f"`{model}`" for model in sorted(survey.voice.tts_models_used))
+        lines.insert(4, f"- Gemini speech models used: {models or 'none'}.")
     output.parent.mkdir(parents=True, exist_ok=True)
     output.write_text("\n".join(lines) + "\n", encoding="utf-8")
     print(f"{len(CASES) - failures}/{len(CASES)} passed. Trace: {output}", flush=True)
