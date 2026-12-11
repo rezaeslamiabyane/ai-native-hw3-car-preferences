@@ -161,6 +161,7 @@ class Gemini:
         return self.audio_cache / f"{hashlib.sha256(identity).hexdigest()}.wav"
 
     def render_speech(self, model, text):
+        # The speech model can read the entire contents field aloud.
         parts = self.generate(
             model, [{"text": text}],
             {
