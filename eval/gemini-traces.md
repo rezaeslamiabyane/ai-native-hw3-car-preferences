@@ -8,7 +8,7 @@
 - Caller audio: synthetic spoken fixtures in `eval/audio`.
 - Gemini model for transcription, dialogue and intent: `gemini-3.5-flash-lite`.
 - Spoken replies use Gemini-generated audio. Identical fixed lines can be reused from the speech cache.
-- Audio review note: The original Gemini WAVs include the instruction “Read the following line verbatim in its original language” before seven replies. The agent turns below show the intended dialogue text stored by the application. The submission ZIP preserves the raw audio and includes trimmed listening previews of those seven replies.
+- Audio review note: Gemini read the synthesis instruction aloud before seven replies in the original run. For the submission WAVs and dashboard replay, that leading instruction was trimmed from the original Gemini audio. The agent turns below show the stored dialogue text. The four results and the saved preference come from the original run.
 
 ## Clear — PASS
 
