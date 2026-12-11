@@ -1,7 +1,7 @@
 """Daily selection, call state machine, and evidence-checked SQLite writes."""
 from contextlib import contextmanager
 from dataclasses import asdict, dataclass
-from datetime import datetime
+from datetime import UTC, datetime
 import json
 from pathlib import Path
 import re
@@ -100,13 +100,18 @@ def normalized(text):
 
 
 class Survey:
-    def __init__(self, path, voice, version="1.0.0", timezone="Asia/Tehran", clock=None):
+    def __init__(self, path, voice, version="1.0.0", timezone="Asia/Tehran", clock=None, read_only=False):
         self.path = Path(path)
-        self.path.parent.mkdir(parents=True, exist_ok=True)
+        self.read_only = read_only
         self.voice, self.version = voice, version
-        self.zone = ZoneInfo(timezone)
+        self.zone = UTC if self.read_only else ZoneInfo(timezone)
         self.clock = clock or (lambda: datetime.now(self.zone))
         self.locks = [threading.Lock() for _ in range(32)]
+        if self.read_only:
+            if not self.path.is_file():
+                raise CallError(f"Replay database does not exist: {path}")
+            return
+        self.path.parent.mkdir(parents=True, exist_ok=True)
         load_prompt(version)
         with self.db() as db:
             db.execute("PRAGMA journal_mode=WAL")
@@ -114,7 +119,8 @@ class Survey:
 
     @contextmanager
     def db(self):
-        db = sqlite3.connect(self.path, timeout=10)
+        path = self.path.resolve().as_uri() + "?mode=ro" if self.read_only else self.path
+        db = sqlite3.connect(path, uri=self.read_only, timeout=10)
         db.row_factory = sqlite3.Row
         db.execute("PRAGMA foreign_keys=ON")
         try:
@@ -182,7 +188,7 @@ class Survey:
     def dashboard(self):
         with self.db() as db:
             return {
-                "provider": self.voice.name,
+                "provider": "replay" if self.read_only else self.voice.name,
                 "version": self.version,
                 "day": self.now().date().isoformat(),
                 "jobs": [dict(row) for row in db.execute("SELECT * FROM jobs ORDER BY day DESC LIMIT 10")],

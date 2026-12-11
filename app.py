@@ -113,6 +113,8 @@ def handler(survey, password):
         def do_POST(self):
             if not self.authorized():
                 return
+            if survey.read_only:
+                return self.reply({"error": "The dashboard is in replay mode."}, 405)
             if self.headers.get("X-Survey-Request") != "1":
                 return self.reply({"error": "Missing request header."}, 403)
             match = ROUTE.fullmatch(urlsplit(self.path).path)
@@ -163,6 +165,7 @@ def main():
     serve = commands.add_parser("serve")
     serve.add_argument("--host", default=os.getenv("HOST", "127.0.0.1"))
     serve.add_argument("--port", type=int, default=int(os.getenv("PORT", "8080")))
+    serve.add_argument("--replay", action="store_true", help="Review saved calls without a Gemini key or changes to the database.")
     args = parser.parse_args()
     logging.basicConfig(level=logging.INFO, format="%(asctime)s %(message)s")
     try:
@@ -171,22 +174,26 @@ def main():
             store = Survey(args.db, None)
             store.enroll(DEMO_NUMBERS if args.demo else args.numbers)
             return
-        store = make_survey(args.db, args.backend)
+        replay = args.command == "serve" and args.replay
+        store = Survey(args.db, None, read_only=True) if replay else make_survey(args.db, args.backend)
         if args.command == "daily":
             print(json.dumps(store.schedule()))
             return
         password = os.getenv("DASHBOARD_PASSWORD") or ""
         if args.host not in ("127.0.0.1", "::1", "localhost") and not password:
             parser.error("Set DASHBOARD_PASSWORD for a non-local listener.")
-        if os.getenv("DEMO_SEED") == "1":
-            store.enroll(DEMO_NUMBERS)
-        start_time = time.fromisoformat(os.getenv("CALL_TIME", "09:00"))
-        if start_time.tzinfo is not None:
-            parser.error("Set CALL_TIME as a local time, for example 09:00.")
+        if not replay:
+            if os.getenv("DEMO_SEED") == "1":
+                store.enroll(DEMO_NUMBERS)
+            start_time = time.fromisoformat(os.getenv("CALL_TIME", "09:00"))
+            if start_time.tzinfo is not None:
+                parser.error("Set CALL_TIME as a local time, for example 09:00.")
         stop = threading.Event()
         with ThreadingHTTPServer((args.host, args.port), handler(store, password)) as server:
-            logging.info("Listening at %s:%s. Daily job at %s (%s).", args.host, args.port, start_time, store.zone)
-            threading.Thread(target=run_scheduler, args=(store, start_time, stop), daemon=True).start()
+            logging.info("Listening at %s:%s.", args.host, args.port)
+            if not replay:
+                logging.info("Daily job at %s (%s).", start_time, store.zone)
+                threading.Thread(target=run_scheduler, args=(store, start_time, stop), daemon=True).start()
             try:
                 server.serve_forever()
             except KeyboardInterrupt:

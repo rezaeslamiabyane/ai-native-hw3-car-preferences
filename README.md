@@ -4,6 +4,19 @@ AI-Native Systems Design · Assignment 3 · Sharif University of Technology
 
 A daily job queues microphone-based simulated calls for eligible numbers. Each spoken turn is transcribed by Gemini. A second Gemini request reads the transcript and chooses the next conversational action. The service speaks the corresponding survey line with Gemini TTS. At call end, Gemini extracts a typed object from the full transcript. The service checks consent, scope, completeness and evidence before committing the result to SQLite.
 
+## Submission
+
+- [Code repository](https://github.com/rezaeslamiabyane/ai-native-hw3-car-preferences).
+- [Four Gemini traces](eval/gemini-traces.md) from a local macOS run on December 11, 2026. All four passed under prompt version `1.0.0`.
+- The direct connection to Gemini was unavailable during setup. The successful Gemini evaluation was run locally after connectivity was restored. The project was not deployed to Hamravesh.
+- The submission ZIP includes the evaluation database. Review the saved transcripts, agent audio, safety decisions and database result from the extracted `HW3` folder:
+
+```sh
+python3 app.py --db data/evaluation.sqlite3 serve --replay
+```
+
+Open [the dashboard](http://127.0.0.1:8080) and select any of the four calls. Replay requires no Gemini key and leaves the evidence database read-only.
+
 ## Local Gemini run
 
 Requires Python 3.11+ with IANA timezone data, access to the Gemini Developer API and a browser with microphone support.
