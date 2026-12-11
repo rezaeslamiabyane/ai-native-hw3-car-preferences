@@ -157,12 +157,12 @@ class Gemini:
             return audio
 
     def speech_path(self, model, text):
-        identity = f"verbatim-v1\0{model}\0Kore\0{text}".encode()
+        identity = f"speech-text-v2\0{model}\0Kore\0{text}".encode()
         return self.audio_cache / f"{hashlib.sha256(identity).hexdigest()}.wav"
 
     def render_speech(self, model, text):
         parts = self.generate(
-            model, [{"text": "Read the following line verbatim in its original language.\n\n" + text}],
+            model, [{"text": text}],
             {
                 "responseModalities": ["AUDIO"],
                 "speechConfig": {"voiceConfig": {"prebuiltVoiceConfig": {"voiceName": "Kore"}}},
