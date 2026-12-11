@@ -44,7 +44,7 @@ The runner uses a fresh SQLite database, queues four fictional numbers through t
 
 [Gemini evaluation report](eval/gemini-traces.md) contains the four successful local calls. Gemini 3.5 Flash-Lite handled transcription, dialogue routing, and full-call preference extraction. Gemini 3.8 Flash-Lite TTS and Gemini 3.8 Flash TTS produced the spoken replies. Identical survey lines reuse Gemini-generated audio from `data/speech/`, and temporary server errors are retried.
 
-An audio review found that Gemini read a synthesis instruction aloud before seven of the archived replies. The submission WAVs and replay database use the same Gemini recordings with those spoken instructions trimmed from the start. The call outcomes and transcripts come from the original run. The current synthesis request sends only the dialogue line and uses a fresh cache namespace. A separate live run of the revised synthesis request is pending.
+Checking the beginning of each WAV separately confirmed that Gemini read a synthesis instruction aloud before all eleven archived replies, including the opening used in each call. The submission WAVs and replay database use the same Gemini recordings with that instruction trimmed from the start. The call outcomes and transcripts come from the original run. The current synthesis request sends only the dialogue line and uses a fresh cache namespace. A separate live run of the revised synthesis request is pending.
 
 [Offline evaluation report](eval/local-traces.md). This run took place on a Mac with on-device macOS transcription, a limited rule-based dialogue adapter, and macOS speech synthesis. To reproduce the local audio smoke test, use macOS with English on-device speech recognition and Xcode Command Line Tools installed:
 
